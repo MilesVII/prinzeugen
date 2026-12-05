@@ -56,7 +56,7 @@ export const app = new Elysia()
 		const host = rest.split("/")[0] ?? "";
 		if (!host || !hostAllowed(host, PROXIE_HOSTS)) return status(403, "Host not allowed");
 
-		const upstream = await fetch(`https://${rest}${new URL(request.url).search}`, {
+		const upstream = await felch(`https://${rest}${new URL(request.url).search}`, {
 			headers: { "Referer": GELBOORU_REFERER },
 			signal: AbortSignal.timeout(15_000)
 		});

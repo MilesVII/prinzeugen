@@ -1,5 +1,5 @@
 import { t, type Static } from "elysia";
-import { last, safeParse, range, sleep } from "../utils.ts";
+import { last, safeParse, range, sleep, felch } from "../utils.ts";
 import type { Grabber } from "./index.ts";
 import type { Message, TelegramButton } from "./message.ts";
 
@@ -44,7 +44,7 @@ async function filterArtists(allTags: string[], u: number, t: string): Promise<n
 			names: allTags.join(" ")
 		});
 		const url = `https://gelbooru.com/index.php?${params}`;
-		const response = await fetch(url);
+		const response = await felch(url);
 		return safeParse(await response.text()) || {};
 	}
 	function isBlank(r: any) {
@@ -133,7 +133,7 @@ async function gelbooruPosts(
 	});
 
 	const url = `https://gelbooru.com/index.php?${params}`;
-	const response = await fetch(url);
+	const response = await felch(url);
 	const payload = safeParse(await response.text()) || {};
 	const posts: ParsedPost[] = (payload?.post || []).map((raw: any) => parse(raw, tags));
 

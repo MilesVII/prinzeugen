@@ -67,7 +67,12 @@ export function escapeMarkdown(raw: string){
 	return raw.replace(/./g, m => substitutions[m] ?? m);
 }
 
-/** Outbound fetch for gelbooru media. Goes through OUTBOUND_PROXY (socks5/http) when configured. */
+/**
+ * Fetch for everything that talks to gelbooru: grabber API calls, media, /proxie/ and /resize.
+ * Goes through OUTBOUND_PROXY when configured. socks proxies are tunnelled by netbun with
+ * DNS resolved on the proxy side; http(s) proxies are handed to Bun's native fetch.
+ * Telegram calls deliberately don't use this.
+ */
 export function felch(url: string, params: RequestInit = {}): Promise<Response> {
 	if (!env.outboundProxy) return fetch(url, params);
 	return nbFetch(url, {

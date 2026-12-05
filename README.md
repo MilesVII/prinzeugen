@@ -52,7 +52,7 @@ Later releases: `./deploy/deploy.sh` (pull, install, build, migrate, restart).
 
 If you wire things up by hand instead, remember `bun run build`: the server serves `frontend/dist`, which is not committed. Without it every page answers 503 "Frontend is not built".
 
-Set `OUTBOUND_PROXY=socks5://127.0.0.1:9050` in `.env` if gelbooru media should be fetched through tor.
+Set `OUTBOUND_PROXY=socks5://127.0.0.1:9050` in `.env` to send all gelbooru traffic through tor: grabber API calls, media cache downloads, publish checks, `/resize` and `/proxie/`. Telegram calls stay direct. The startup log says which way gelbooru requests go, and an invalid proxy value stops the server rather than falling back to a direct connection.
 
 ## Auth
 

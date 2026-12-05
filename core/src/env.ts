@@ -7,6 +7,32 @@ function int(raw: string | undefined, fallback: number) {
 	return isNaN(parsed) ? fallback : parsed;
 }
 
+const PROXY_PROTOCOLS = ["socks5:", "socks4:", "http:", "https:"];
+
+/**
+ * netbun silently falls back to a direct connection when it can't parse the proxy,
+ * so a typo would leak gelbooru traffic. Refuse to start instead.
+ */
+function outboundProxy(raw: string | undefined) {
+	const value = raw?.trim();
+	if (!value) return null;
+	let url: URL;
+	try {
+		url = new URL(value);
+	} catch {
+		throw new Error(`OUTBOUND_PROXY is not a valid URL: "${value}". Expected e.g. socks5://127.0.0.1:9050`);
+	}
+	if (!PROXY_PROTOCOLS.includes(url.protocol) || !url.hostname || !url.port)
+		throw new Error(`OUTBOUND_PROXY must be socks5://, socks4://, http:// or https:// with a host and port, got "${value}"`);
+	return value;
+}
+
+/** For logs: the proxy URL without credentials */
+export function redactProxy(value: string) {
+	const url = new URL(value);
+	return `${url.protocol}//${url.username ? "***@" : ""}${url.host}`;
+}
+
 function list(raw: string | undefined) {
 	return (raw ?? "").split(",").map(s => s.trim()).filter(Boolean);
 }
@@ -24,7 +50,8 @@ export const env = {
 	publicUrl: (Bun.env.PUBLIC_URL || "").replace(/\/$/, ""),
 	corsOrigins: list(Bun.env.CORS_ORIGIN),
 	resizeHosts: list(Bun.env.RESIZE_HOSTS || "gelbooru.com").map(h => h.toLowerCase()),
-	outboundProxy: Bun.env.OUTBOUND_PROXY || null,
+	/** Every request to gelbooru (API, media, /proxie/, /resize) goes through this when set */
+	outboundProxy: outboundProxy(Bun.env.OUTBOUND_PROXY),
 	tgToken: Bun.env.TG_TOKEN || "",
 	tgTargetMe: Bun.env.TG_TARGET_ME || "",
 
