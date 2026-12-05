@@ -82,7 +82,7 @@ export function publicCachedResizeUrl(file: string) {
 export function normalizeMediaUrl(url: string) {
 	return url
 		.replace(/https:\/\/img.\./g, "https://img4.")
-		.replace(/video-cdn.\./g, "video-cdn4.");
+		.replace(/video-cdn.\./g, "img4.");
 }
 
 /**
