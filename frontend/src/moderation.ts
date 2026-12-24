@@ -19,14 +19,17 @@ export async function reloadModerables(){
 export function displayModerables(messages: any[]){
 	const list = el("#moderables-list");
 	if (!list) return;
-	list.replaceChildren(...messages.flatMap(m => renderModerable(m.message, m.id, m.cache_url ?? null) ?? []));
+	const items = messages.flatMap((m, ix) => renderModerable(m.message, m.id, ix, m.cache_url ?? null) ?? []);
+	document.querySelector<HTMLElement>("#moderation-progress-value")?.
+		style.setProperty("--counter-max", String(items.length));
+	list.replaceChildren(...items);
 }
 
 function renderTag(text: string, accent = false){
 	return mudcrack({ tagName: "span", className: accent ? "lineout tag-nsfw" : "lineout", contents: text });
 }
 
-function renderModerable(message: any, id: string, cacheUrl: string | null){
+function renderModerable(message: any, id: string, counter: number, cacheUrl: string | null){
 	if (message.version != 3 && message.version != 4){
 		console.error("Unsupported message version");
 		return;
@@ -73,7 +76,8 @@ function renderModerable(message: any, id: string, cacheUrl: string | null){
 			"data-ref": message.reference,
 			// served from the server's media cache; the upscaler skips anything marked upscaled
 			"data-upscaled": cacheUrl ? "cache" : message.cached ? "weewee" : null,
-			"data-cached": cacheUrl ? "true" : null
+			"data-cached": cacheUrl ? "true" : null,
+			"data-counter": counter
 		},
 		events: {
 			click: () => card.focus(),
@@ -146,6 +150,9 @@ export function decide(approve: boolean){
 
 	const buttonQuery = `button[data-moderable-button="${approve ? "approve" : "reject"}"]`;
 	focused.querySelector<HTMLButtonElement>(buttonQuery)?.click();
+	const counter = parseInt(focused.getAttribute("data-counter") ?? "0", 10);
+	document.querySelector<HTMLElement>("#moderation-progress-value")?.
+		style.setProperty("--counter-v", String(counter + 1))
 
 	const nextSib = focused.nextElementSibling as HTMLElement;
 	if (nextSib?.classList.contains("moderable"))

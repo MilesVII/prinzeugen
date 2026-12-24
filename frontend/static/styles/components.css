@@ -492,3 +492,17 @@ summary.settings-label {
 	font-size: 13px;
 	color: var(--color-text);
 }
+
+#moderation-progress-track {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 3px;
+	background-color: var(--color-base);
+}
+#moderation-progress-value {
+	width: 100%;
+	height: calc(var(--counter-v) / var(--counter-max) * 100%);
+	background-color: var(--color-accent);
+}
