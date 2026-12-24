@@ -133,6 +133,9 @@ export const app = new Elysia()
 	.get("/*", async ({ path, status }) => {
 		const file = staticFile(path);
 		if (file && await file.exists() && (await file.stat()).isFile()) return file;
+		// a missing asset (anything with an extension) is a 404, not the page:
+		// serving index.html there makes fonts and scripts fail with confusing errors
+		if (/\.[a-z0-9]+$/i.test(path)) return status(404, "Not found");
 		// returning a BunFile that does not exist fails inside Bun after the error hook, so check first
 		if (!(await INDEX.exists()))
 			return status(503, `Frontend is not built. Run "bun run build" in the repository root and restart the service.`);

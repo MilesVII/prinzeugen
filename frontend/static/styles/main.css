@@ -1,11 +1,11 @@
 @font-face{
 	font-family: "Ubuntu Sans";
-	src: url("./ubuntu-sans.ttf") format("truetype");
+	src: url("../ubuntu-sans.ttf") format("truetype");
 	font-style: normal;
 }
 @font-face{
 	font-family: "Ubuntu Sans Mono";
-	src: url("./ubuntu-sans-mono.ttf") format("truetype");
+	src: url("../ubuntu-sans-mono.ttf") format("truetype");
 	font-style: normal;
 }
 
