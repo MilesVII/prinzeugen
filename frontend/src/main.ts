@@ -13,7 +13,7 @@ import { initTheme, renderThemeSelectors } from "./utils/themes";
 
 import { addGrabber, saveGrabbers, displayGrabbers, batchGrab } from "./grabbing";
 import { decide, moveFocus, fixFocus, upscalePreviews, displayModerables, moderate, reloadModerables } from "./moderation";
-import { initPool, loadMessagePool } from "./pool";
+import { initPool, loadMessagePool, unfailAllPosts } from "./pool";
 import { flushTasks } from "./utils/upscaler";
 import { refeed, refreshFeederList, updateFeederList, initFeederCredentials } from "./gb-feeder";
 import { initJobs, loadJobs } from "./jobs";
@@ -122,6 +122,7 @@ function wire() {
 	addClick("#moderables-upscale-abort", flushTasks);
 	addClick("#moderables-submit", moderate);
 	addClick("#pool-load", () => loadMessagePool()); // do not unwrap, will pass event that overrides default page param
+	addClick("#pool-unfail", unfailAllPosts);
 	addClick("#settings-save", saveSettings);
 	addClick("#settings-password-save", changePassword);
 	addClick("#settings-token-create", createApiToken);

@@ -1,6 +1,7 @@
 import { mudcrack } from "rampike";
-import { api, ok, el, isVideoUrl } from "./utils/utils";
+import { api, ok, errorText, el, isVideoUrl } from "./utils/utils";
 import { pullCurtain } from "./utils/curtain";
+import { report } from "./utils/console";
 import type { RampikePagination } from "./components/pagination";
 
 export const PLACEHOLDER_URL = "placeholder.png";
@@ -125,6 +126,24 @@ async function unfailPost(rowId: number) {
 		const target = el(`.pool-item[data-id="${rowId}"]`);
 		if (target) target.dataset.failed = "false";
 	}
+}
+
+export async function unfailAllPosts() {
+	pullCurtain(true, "Unfailing posts");
+	const response = await api.post<{ unfailed: number }>("/api/pool/unfail");
+	pullCurtain(false);
+
+	if (!ok(response)) {
+		report(`Unfail failed: ${errorText(response)}`);
+		return;
+	}
+	const { unfailed } = response.data;
+	report(unfailed === 0 ? "No failed posts" : `${unfailed} post${unfailed === 1 ? "" : "s"} unfailed`);
+
+	const stat = el("[data-stat=failed]");
+	if (stat) stat.textContent = "0";
+	// failed posts are listed first, so the order changes too: reload the page if one is shown
+	if (el(".pool-item")) await loadMessagePool(el<RampikePagination>("#pool-pagination")?.page ?? 0);
 }
 
 function generateTitle(row: any){

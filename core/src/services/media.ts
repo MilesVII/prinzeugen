@@ -194,17 +194,22 @@ export async function downloadToCache(id: string, message: MessageV4, signal: Ab
 
 // Storage and housekeeping
 
+/** What the worker still has to download: V4 posts pending moderation or failed to publish, not cached, not given up on */
+export function cacheQueueCondition() {
+	return sql`
+		(approved is null or failed) and cache_file is null
+			and cache_attempts < ${MAX_CACHE_ATTEMPTS}
+			and (message->>'version')::int = 4
+	`;
+}
+
 export async function cacheCounts() {
 	const [row] = await sql`
 		select
 			count(*) filter (where cache_file is not null) as cached,
 			count(*) filter (where cache_variant = 'sample') as samples,
 			count(*) filter (where cache_variant = 'original') as originals,
-			count(*) filter (
-				where approved is null and cache_file is null
-					and cache_attempts < ${MAX_CACHE_ATTEMPTS}
-					and (message->>'version')::int = 4
-			) as queued,
+			count(*) filter (where ${cacheQueueCondition()}) as queued,
 			count(*) filter (where cache_file is null and cache_attempts >= ${MAX_CACHE_ATTEMPTS}) as failed
 		from pool
 	`;

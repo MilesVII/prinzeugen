@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import { getApproved, getModerables, moderate, wipePool, unschedulePost, unfailPost } from "../services/pool.ts";
+import { getApproved, getModerables, moderate, wipePool, unschedulePost, unfailPost, unfailAll } from "../services/pool.ts";
 import { authorized } from "./authorized.ts";
 
 const poolId = t.Object({ id: t.String({ pattern: "^\\d+$" }) });
@@ -43,6 +43,8 @@ export const poolRoutes = new Elysia()
 		await unschedulePost(auth.user.id, params.id);
 		return { ok: true };
 	}, { auth: "user", params: poolId })
+
+	.post("/pool/unfail", async ({ auth }) => ({ unfailed: await unfailAll(auth.user.id) }), { auth: "user" })
 
 	.post("/pool/:id/unfail", async ({ auth, params }) => {
 		await unfailPost(auth.user.id, params.id);

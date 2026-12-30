@@ -4,12 +4,13 @@ import { sleep } from "../utils.ts";
 import type { MessageV4 } from "../grabbers/message.ts";
 import { getSetting, setSetting } from "./settings.ts";
 import {
-	downloadToCache, removeCacheFiles, reconcileCache,
+	downloadToCache, removeCacheFiles, reconcileCache, cacheQueueCondition,
 	TransientError, PermanentError, MAX_CACHE_ATTEMPTS
 } from "./media.ts";
 
 // One background loop for the whole server. Every check it takes up to CACHE_BATCH posts
-// pending moderation that aren't cached yet and downloads them strictly one after another.
+// that are pending moderation or failed to publish and aren't cached yet, and downloads them
+// strictly one after another. Pending posts go first: someone may be waiting to moderate them.
 
 const SETTING_KEY = "cache_worker";
 const PAUSE_BETWEEN_DOWNLOADS_MS = 1500;
@@ -77,10 +78,8 @@ async function check() {
 	try {
 		const rows = await sql<{ id: string, message: MessageV4 }[]>`
 			select id::text, message from pool
-				where approved is null and cache_file is null
-					and cache_attempts < ${MAX_CACHE_ATTEMPTS}
-					and (message->>'version')::int = 4
-				order by id asc
+				where ${cacheQueueCondition()}
+				order by (approved is null) desc, id asc
 				limit ${env.cacheBatch}
 		`;
 		for (const [index, row] of rows.entries()) {

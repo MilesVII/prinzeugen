@@ -100,7 +100,7 @@
 											<span id="cache-state" class="lineout">–</span>
 										</div>
 										<div class="hint">
-											downloads media of posts pending moderation, one at a time.
+											downloads media of posts pending moderation and posts that failed to publish, one at a time.
 											samples for still images, originals for animated posts.
 											used for moderation previews and as a publish fallback.
 										</div>
@@ -243,6 +243,7 @@
 						<div class="main col pad float-center low-pad">
 							<div class="row-wrap baseline">
 								<button id="pool-load" class="lineout">load</button>
+								<button id="pool-unfail" class="lineout">unfail all</button>
 								<ram-page id="pool-pagination" class="row-compact baseline hor-autoflow" class-buttons="lineout" class-ellipsi="hint"></ram-page>
 							</div>
 							<div class="pool-grid" id="pool-content"></div>

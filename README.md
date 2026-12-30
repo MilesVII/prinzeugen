@@ -96,6 +96,7 @@ The server is an [Elysia](https://elysiajs.com) app (`core/src/app.ts`). Each ro
 | DELETE | `/api/pool` | | wipe |
 | DELETE | `/api/pool/:id` | | unschedule |
 | POST | `/api/pool/:id/unfail` | | |
+| POST | `/api/pool/unfail` | | all failed posts of the user, returns `{ unfailed }` |
 | POST | `/api/publish` | `{ target, id?, flags?, count?, extras? }` | returns `{ published, failed }` |
 | GET / POST | `/api/jobs` | `{ name, cron, timezone?, enabled?, params }` | `params` is a publish body |
 | PUT / DELETE | `/api/jobs/:id` | same body | |
@@ -112,7 +113,7 @@ The "jobs" tab schedules publish calls inside the server (`croner`, in-process, 
 
 ### Media cache
 
-A background worker in the server (`core/src/services/cacheWorker.ts`) downloads media of posts pending moderation into `CACHE_DIR` (default `cache/`). Every `CACHE_INTERVAL_SEC` it takes up to `CACHE_BATCH` uncached V4 posts and fetches them strictly one after another:
+A background worker in the server (`core/src/services/cacheWorker.ts`) downloads media of posts that are pending moderation or failed to publish into `CACHE_DIR` (default `cache/`). Every `CACHE_INTERVAL_SEC` it takes up to `CACHE_BATCH` uncached V4 posts and fetches them strictly one after another, pending posts first:
 
 - posts tagged `animated` use the original (`message.content`);
 - everything else uses the sample, derived as `.../images/ab/cd/<name>.<ext>` → `...//samples/ab/cd/sample_<name>.jpg`, and falls back to the original on 404.

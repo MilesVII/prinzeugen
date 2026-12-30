@@ -103,6 +103,12 @@ export function unfailPost(user: number, id: string) {
 	return sql`update "pool" set failed = false where "user" = ${user} and "id" = ${id}`;
 }
 
+/** Returns the number of posts put back into rotation */
+export async function unfailAll(user: number) {
+	const result = await sql`update "pool" set failed = false where "user" = ${user} and failed = true`;
+	return result.count;
+}
+
 /**
  * Runs the user's grabbers (all, or the one at `index`) and stores the results.
  * Returns the number of new pool entries, or null when the index is out of range.
