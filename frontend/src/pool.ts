@@ -50,7 +50,7 @@ export async function loadMessagePool(page = 0){
 		events: { click: () => setPreviewPost(row) },
 		contents: [mudcrack({
 			tagName: "img",
-			attributes: { loading: "lazy", alt: "", title: generateTitle(row), src: previewUrl(row.message) }
+			attributes: { loading: "lazy", alt: "", title: generateTitle(row), src: row.cache_url ?? previewUrl(row.message) }
 		})]
 	})));
 
