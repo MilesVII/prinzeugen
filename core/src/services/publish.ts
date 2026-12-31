@@ -2,7 +2,9 @@ import { sql, type PoolRow } from "../db.ts";
 import { env } from "../env.ts";
 import { chunk, tg, tgReport, felch, parseTelegramTarget, escapeMarkdown, type TelegramResponse } from "../utils.ts";
 import { validateMessage, type Message, type TelegramButton } from "../grabbers/message.ts";
-import { normalizeMediaUrl, publicCachedResizeUrl, cachedMediaType, removeCacheFiles } from "./media.ts";
+import { normalizeMediaUrl, removeCacheFiles } from "./media.ts";
+import { cachedUpload, resizedUpload, type Upload } from "./upload.ts";
+import type { VideoDetails } from "../resize.ts";
 
 export const PUB_FLAGS = [
 	"useproxy",
@@ -74,11 +76,11 @@ async function publishToTelegram(
 	const validationErrors = validateMessage(message);
 	if (validationErrors.length > 0) return validationErrors;
 
-	function send(type: string, content: string, links: TelegramButton[]): Promise<SendReport> {
+	function send(type: string, content: string | File, links: TelegramButton[], details: VideoDetails = {}): Promise<SendReport> {
 		const useMarkdownLinks = flags.includes("markdownlinks") || !!extras.customMarkup;
 		const buttons = [...links];
 
-		const messageData: Record<string, unknown> = { chat_id: target };
+		const messageData: Record<string, unknown> = { chat_id: target, ...details };
 
 		if (useMarkdownLinks) {
 			messageData.caption = linksToMarkdown(buttons);
@@ -124,11 +126,19 @@ async function publishToTelegram(
 
 	const report: Record<string, unknown> = {};
 
-	// Server-side copy, downscaled by /resize. Doesn't depend on gelbooru being reachable.
+	// Server-side copy, uploaded to Telegram: as it is when possible, downscaled otherwise.
+	// Doesn't depend on gelbooru being reachable.
 	const fromCache = async () => {
 		if (!cacheFile || message.version !== 4) return false;
-		report.cache = await send(cachedMediaType(cacheFile), publicCachedResizeUrl(cacheFile), message.links);
-		return sent(report.cache as SendReport);
+		const upload = async (media: Upload | string) => typeof media === "string"
+			? media
+			: await send(media.type, media.file, message.links, media.details);
+
+		report.cache = await upload(await cachedUpload(cacheFile));
+		if (sent(report.cache as SendReport)) return true;
+
+		report.cacheResized = await upload(await resizedUpload(cacheFile));
+		return sent(report.cacheResized as SendReport);
 	};
 
 	const meta = await pingContentUrl(content);

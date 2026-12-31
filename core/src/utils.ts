@@ -34,11 +34,25 @@ export function sleep(ms: number) {
 
 export type TelegramResponse = { ok: true, result?: unknown } | { ok: false, description?: string, error_code?: number, raw?: string };
 
+/** Files in a multipart body travel as they are, everything else structured has to be JSON inside its field */
+function multipart(payload: Record<string, unknown>) {
+	const form = new FormData();
+	for (const [key, value] of Object.entries(payload)) {
+		if (value === undefined || value === null) continue;
+		if (value instanceof File) form.append(key, value, value.name);
+		else form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+	}
+	return form;
+}
+
+/** Calls the bot API. A File anywhere in the payload is uploaded. */
 export async function tg(command: string, payload: Record<string, unknown>, token = env.tgToken): Promise<TelegramResponse> {
+	const upload = Object.values(payload).some(value => value instanceof File);
 	const response = await fetch(`https://api.telegram.org/bot${token}/${command}`, {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payload)
+		...(upload
+			? { body: multipart(payload) }
+			: { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
 	});
 	const raw = await response.text();
 	const parsed = safeParse(raw);

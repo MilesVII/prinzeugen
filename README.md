@@ -120,7 +120,7 @@ A background worker in the server (`core/src/services/cacheWorker.ts`) downloads
 
 429, 5xx and timeouts end the batch and are retried on later checks. A post that fails three times, returns non-media, or exceeds `CACHE_MAX_MB` is given up on ("retry failed" in the dashboard queues them again). Older message versions are skipped.
 
-Files follow their rows: rejecting a post, unscheduling it, wiping the pool, or publishing it without `keep` deletes the file. Moderation and the pool preview show the cached copy through signed `/media/<file>` URLs. On publish, after the direct gelbooru URL fails (or gelbooru doesn't answer the HEAD ping), the cached copy is offered to Telegram through `/resize?cached=`, before falling back to resizing from gelbooru.
+Files follow their rows: rejecting a post, unscheduling it, wiping the pool, or publishing it without `keep` deletes the file. Moderation and the pool preview show the cached copy through signed `/media/<file>` URLs. On publish, after the direct gelbooru URL fails (or gelbooru doesn't answer the HEAD ping), the cached copy is uploaded to Telegram: as it is when the format and size allow (images up to 10 MB, mp4 and gif up to 50 MB), otherwise, or if Telegram refuses it, downscaled with ffmpeg (webm is always converted to mp4). Only then does it fall back to a `/resize?source=` link that resizes from gelbooru.
 
 The admin "server" section on the dashboard starts and stops the worker (remembered across restarts), shows queue counts, disk usage of the cache filesystem, cache and database size, and has "reconcile files" to delete orphaned files and forget rows whose file is gone. The same reconcile runs at startup.
 

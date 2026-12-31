@@ -1,38 +1,91 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 export type MediaFormat = {
 	isImage: boolean,
 	format: string,
 	mime: string
 };
 
-/** Downscales an image or video to fit w×h via ffmpeg. Videos are re-encoded to h264 mp4. */
-export async function resize(bytes: ArrayBuffer, meta: MediaFormat, [w, h] = [1280, 1280]) {
+/**
+ * Downscales an image or video to fit w×h via ffmpeg. Videos are re-encoded to h264/aac mp4.
+ * Throws when ffmpeg fails, so callers never serve an empty file as a success.
+ */
+export async function resize(source: ArrayBuffer | { path: string }, meta: MediaFormat, [w, h] = [1280, 1280]) {
+	const width = `iw*min(1\\,min(${w}/iw\\,${h}/ih))`;
+	// x264 refuses odd dimensions
+	const scale = meta.isImage ? `scale=${width}:-1` : `scale=trunc(${width}/2)*2:-2`;
 	const videoFlags = [
-		"-acodec", "copy",
+		"-acodec", "aac",
 		"-vcodec", "libx264",
 		"-preset", "veryfast",
-		"-movflags", "empty_moov"
+		// gifs and some webms would otherwise become 4:4:4, which phones can't play
+		"-pix_fmt", "yuv420p",
+		"-movflags", "+faststart"
 	];
-	const imageFlags: string[] = [];
 
-	const ffmpeg = Bun.spawn(
-		[
-			"ffmpeg",
-			"-i", "pipe:0",
-			"-vf", `scale=iw*min(1\\,min(${w}/iw\\,${h}/ih)):-1`,
-			...(meta.isImage ? imageFlags : videoFlags),
-			"-f", meta.format,
-			"pipe:1"
-		],
-		{
-			stdin: new Uint8Array(bytes),
-			stdout: "pipe",
-			stderr: "inherit"
+	// Files rather than pipes: mp4 has its index at either end, so reading and writing it needs seeking
+	const dir = await mkdtemp(join(tmpdir(), "prinzeugen-resize-"));
+	try {
+		const output = join(dir, "out");
+		let input: string;
+		if ("path" in source) {
+			input = source.path;
+		} else {
+			input = join(dir, "in");
+			await Bun.write(input, source);
 		}
-	);
 
-	const output = await new Response(ffmpeg.stdout as ReadableStream<Uint8Array>).arrayBuffer();
-	await ffmpeg.exited;
-	return Buffer.from(output);
+		const ffmpeg = Bun.spawn(
+			[
+				"ffmpeg",
+				"-i", input,
+				"-vf", scale,
+				...(meta.isImage ? [] : videoFlags),
+				"-f", meta.format,
+				output
+			],
+			{ stdin: "ignore", stdout: "ignore", stderr: "inherit" }
+		);
+		const exitCode = await ffmpeg.exited;
+		const file = Bun.file(output);
+		if (exitCode !== 0 || !(await file.exists()) || file.size === 0)
+			throw new Error(`ffmpeg failed to resize (exit code ${exitCode})`);
+		return new Uint8Array(await file.arrayBuffer());
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+}
+
+export type VideoDetails = { width?: number, height?: number, duration?: number };
+
+/** Telegram doesn't measure uploaded videos; without these some clients show them square. Best effort. */
+export async function probeVideo(source: string | Uint8Array<ArrayBuffer>): Promise<VideoDetails> {
+	try {
+		const piped = typeof source !== "string";
+		const ffprobe = Bun.spawn(
+			[
+				"ffprobe", "-v", "error",
+				"-select_streams", "v:0",
+				"-show_entries", "stream=width,height:format=duration",
+				"-of", "json",
+				piped ? "pipe:0" : source
+			],
+			{ stdin: piped ? source : "ignore", stdout: "pipe", stderr: "ignore" }
+		);
+		const { streams, format } = JSON.parse(await new Response(ffprobe.stdout as ReadableStream<Uint8Array>).text());
+		const details: VideoDetails = {};
+		if (streams?.[0]?.width && streams[0].height) {
+			details.width = streams[0].width;
+			details.height = streams[0].height;
+		}
+		const duration = Math.round(parseFloat(format?.duration));
+		if (duration > 0) details.duration = duration;
+		return details;
+	} catch {
+		return {};
+	}
 }
 
 // https://gist.github.com/DusanBrejka/35238dccb5cefcc804de1c5a218ee004

@@ -13,7 +13,6 @@ export const MAX_CACHE_ATTEMPTS = 3;
 
 /** Cache files are named after the pool row: 12345.jpg */
 const CACHE_FILE_PATTERN = /^(\d+)\.([a-z0-9]{1,5})$/;
-const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
 const MIME_EXTENSIONS: Record<string, string> = {
 	"image/jpeg": "jpg",
 	"image/png": "png",
@@ -31,12 +30,6 @@ export function cachePath(file: string) {
 	return join(env.cacheDir, file);
 }
 
-/** Cached images resize as images; gif and video come out of /resize as mp4 */
-export function cachedMediaType(file: string): "img" | "vid" {
-	const ext = file.split(".").at(-1) ?? "";
-	return IMAGE_EXTENSIONS.has(ext) ? "img" : "vid";
-}
-
 export async function ensureCacheDir() {
 	await mkdir(env.cacheDir, { recursive: true });
 }
@@ -52,7 +45,7 @@ export async function removeCacheFiles(files: (string | null | undefined)[]) {
 	}));
 }
 
-// Signed URLs: <img> tags can't send a bearer token, and Telegram fetches fallbacks anonymously.
+// Signed URLs: <img> tags can't send a bearer token.
 
 const SECRET = env.mediaSecret || randomBytes(32).toString("hex");
 
@@ -69,11 +62,6 @@ export function verifyMediaSignature(file: string, signature: string) {
 /** Relative URL for the dashboard */
 export function mediaUrl(file: string) {
 	return `/media/${file}?sig=${sign(file)}`;
-}
-
-/** Absolute, downscaled URL for Telegram; randomized so Telegram doesn't reuse a failed fetch */
-export function publicCachedResizeUrl(file: string) {
-	return `${env.publicUrl}/resize?cached=${file}&sig=${sign(file)}&randomize=${Math.random()}`;
 }
 
 // Gelbooru URLs

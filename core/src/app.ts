@@ -82,50 +82,31 @@ export const app = new Elysia()
 	})
 
 	// Public image/video downscaler used as a fallback source for Telegram uploads.
-	// Reads either a gelbooru URL (?source=) or a signed cache entry (?cached=&sig=).
 	.get("/resize", async ({ query, status }) => {
-		let bytes: ArrayBuffer;
-		let mime: string | null;
-
-		if (query.cached) {
-			if (!isCacheFileName(query.cached) || !verifyMediaSignature(query.cached, query.sig ?? ""))
-				return status(403, "Forbidden");
-			const file = Bun.file(cachePath(query.cached));
-			if (!(await file.exists())) return status(404, "Not cached");
-			bytes = await file.arrayBuffer();
-			mime = file.type;
-		} else if (query.source) {
-			let target: URL;
-			try {
-				target = new URL(query.source);
-			} catch {
-				return status(400, "source must be a URL");
-			}
-			if (target.protocol !== "https:" || !hostAllowed(target.hostname, env.resizeHosts))
-				return status(403, "Host not allowed");
-
-			const response = await felch(target.href, {
-				headers: { "Referer": GELBOORU_REFERER }
-			});
-			if (!response.ok) return status(502, "Upstream failed");
-			bytes = await response.arrayBuffer();
-			mime = response.headers.get("Content-Type");
-		} else {
-			return status(400, "source or cached required");
+		let target: URL;
+		try {
+			target = new URL(query.source);
+		} catch {
+			return status(400, "source must be a URL");
 		}
+		if (target.protocol !== "https:" || !hostAllowed(target.hostname, env.resizeHosts))
+			return status(403, "Host not allowed");
 
-		const format = detectFormat(mime);
+		const response = await felch(target.href, {
+			headers: { "Referer": GELBOORU_REFERER }
+		});
+		if (!response.ok) return status(502, "Upstream failed");
+
+		const format = detectFormat(response.headers.get("Content-Type"));
 		if (!format) return status(415, "Unsupported media type");
 
-		const resized = await resize(bytes, format);
+		const resized = await resize(await response.arrayBuffer(), format);
 		return new Response(resized, {
 			headers: { "Content-Type": format.mime }
 		});
 	}, {
 		query: t.Object({
-			source: t.Optional(t.String()),
-			cached: t.Optional(t.String()),
-			sig: t.Optional(t.String())
+			source: t.String()
 		})
 	})
 
